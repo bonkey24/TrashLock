@@ -2,64 +2,75 @@
 
 > **Your body as a password**
 
-An educational prototype demonstrating facial biometric authentication, matching threshold trade-offs, and presentation attack logging using PyTorch and Streamlit.
+An educational prototype exploring facial biometric authentication, live threshold tuning, error trade-offs, and presentation attack testing.
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.45.1-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.2.2%2Bcpu-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Status](https://img.shields.io/badge/Status-Educational%20Prototype-F59E0B)]()
+
+**[🌐 Open the Live Demo](https://trashlock-7hde24rxyh4bdqjp2jnlwc.streamlit.app/)**
+
+> **Note:** TrashLock is an educational prototype and is **not** meant for production security.
 
 ---
 
 ## 💡 What is TrashLock?
 
-TrashLock is an educational face-login demonstration where you can drag the matching threshold live and watch strangers get in or genuine users get locked out. Built to explore biometric security transparently, it avoids opaque cloud APIs and runs entirely on your local machine. The system detects faces, converts them into compact mathematical vectors, and compares them using cosine distance. It gives learners and developers hands-on intuition for how real-world biometric systems balance usability against security.
+TrashLock is a face-login demo where you can drag the matching threshold slider live and watch strangers get in or real users get locked out. Instead of hiding matching behind a black box, it shows the exact cosine distance, similarity score, and decision boundary on every login attempt. It also plots error trade-off curves on a benchmark face dataset and provides a structured log for recording spoofing experiments. Everything runs locally on CPU or inside an isolated browser session in live demo mode.
 
 ---
 
-## 🌐 Live Demo
+## ⚡ Try It in 60 Seconds
 
-Try TrashLock in your browser on Streamlit Community Cloud:
+Open the **[Live Demo](https://trashlock-7hde24rxyh4bdqjp2jnlwc.streamlit.app/)** (the free host may take a moment to wake up if it has gone to sleep):
 
-**[Launch TrashLock Live Demo](https://your-app-name.streamlit.app/)** _(replace with your deployed Streamlit Cloud URL)_
-
-In deployed live demo mode (`LIVE_DEMO = true` in Secrets or environment variables), all enrolments and test logs live exclusively in your browser session memory (`st.session_state`), never in a shared database, and a consent notice plus a **Delete my data** button let you wipe your session template at any time.
-
----
-
-## ⚡ See It in 60 Seconds
-
-1. **Enrol a face**: Open the **Enrol** page, enter a username and an optional PIN, capture 3 to 5 webcam snapshots, and save the averaged biometric template.
-2. **Log in**: Navigate to the **Login** page, face the camera, and capture a photo to authenticate against enrolled templates in real time.
-3. **Drag the threshold slider**: Adjust the **Match threshold** slider in the sidebar from strict (e.g., 0.30) to lenient (e.g., 0.70) to watch how the access decision immediately changes between granted and denied.
-4. **Open Analysis**: Switch to the **Analysis** page to inspect precomputed FAR/FRR trade-off curves and distance distributions as you move the threshold slider.
+1. **Enrol with 3 photos**: On the **Enrol** page, type a display name and a 4-digit PIN, capture at least 3 webcam photos (up to 5), and click **Save enrolment**.
+2. **Log in**: Switch to **Login** in the sidebar and take a photo to match against your enrolled template.
+3. **Drag the threshold slider**: Move the **Match threshold** slider in the sidebar between `0.10 Strict` and `0.80 Lenient`, then retake or test with someone else to see how false accepts and false rejects happen in real time.
+4. **Open Analysis**: Visit **Analysis** in the sidebar to inspect how changing that same slider shifts the operating point across precomputed FAR and FRR curves.
 
 ---
 
 ## 📸 Screenshots
 
-<!-- Replace the placeholder images in docs/screenshots/ with your real screenshots -->
-
-| Page | Preview |
-|---|---|
-| **Enrol** | ![Enrol Page](docs/screenshots/enrol.png)<br>_Capture face frames and register an averaged template._ |
-| **Login (Granted)** | ![Login Granted](docs/screenshots/login-granted.png)<br>_Successful biometric match granting access._ |
-| **Login (Denied)** | ![Login Denied](docs/screenshots/login-denied.png)<br>_Impostor rejection with distance above threshold._ |
-| **Analysis** | ![Analysis Page](docs/screenshots/analysis.png)<br>_Interactive FAR/FRR trade-off curves and distance distribution histograms._ |
-| **Test Log** | ![Test Log Page](docs/screenshots/test-log.png)<br>_Documenting physical presentation attack experiments with Pass/Fail badges._ |
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/enroll.png" alt="TrashLock Enrol page showing name and PIN form, enrolled participants list, and webcam capture progress" width="100%"/>
+      <br/><sub><b>Enrol:</b> Capture 3–5 webcam snapshots to build an averaged 512-d face template.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/login-granted.png" alt="TrashLock Login page displaying an Access granted badge, cosine distance, and similarity metrics" width="100%"/>
+      <br/><sub><b>Login (Access Granted):</b> Live cosine distance comparison against enrolled templates.</sub>
+    </td>
+  </tr>
+  <!-- Missing screenshot: docs/screenshots/login-denied.png (Login Denied view) -->
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/analysis.png" alt="TrashLock Analysis page displaying FAR vs FRR curve, distance histogram, and metrics table" width="100%"/>
+      <br/><sub><b>Analysis:</b> LFW FAR/FRR curves, EER marker, and distance distributions.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/test-log.png" alt="TrashLock Test Log page showing verification scenario form and Pass/Fail table" width="100%"/>
+      <br/><sub><b>Test Log:</b> Record lighting, accessory, and spoof test cases with CSV export.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## ✨ Features
 
-| Page / Capability | Description |
+| Page / Feature | What It Does |
 |---|---|
-| **Enrol** | Captures 3 to 5 webcam samples, extracts and averages a 512-dimensional template, sets an optional fallback PIN, and lists enrolled participants with individual deletion. |
-| **Login** | Live 1:N facial verification against enrolled templates using cosine distance, complete with large status badges and score breakdowns. |
-| **Analysis** | Benchmarks False Accept Rate (FAR), False Reject Rate (FRR), and Equal Error Rate (EER) across genuine and impostor face pairs from a public benchmark. |
-| **Test Log** | Experimental logging form and table to record presentation attack scenarios (spoofing, photos, accessories, lighting) with Pass/Fail badges and CSV export. |
-| **About** | Explains core concepts (enrolment, templates, cosine distance, thresholds, error rates) and security vulnerabilities. |
-| **Optional PIN Second Factor** | Fallback or two-factor verification using a 4-digit PIN stored as a salted SHA-256 hash, toggleable directly on the Login page. |
+| **Enrol** | Captures 3 to 5 webcam photos, averages their 512-dimensional face embeddings, stores the template with a salted SHA-256 PIN hash, and lists enrolled participants with delete controls. |
+| **Login** | Matches a live webcam frame against enrolled templates using cosine distance, displaying an Access granted/denied badge, closest match, distance, similarity, and decision rule. |
+| **Analysis** | Loads precomputed LFW benchmark distances (`data/lfw_results.npz`) — or recomputes locally when `lfw_data/` is present — to plot FAR/FRR curves, EER, distance histograms, and a summary table. |
+| **Test Log** | Provides a form with preset scenarios (own face, classmate, phone photo, printed photo, dim light, glasses, wrong PIN) to log Pass/Fail outcomes and download them as CSV. |
+| **About** | Summarizes core biometric terminology, local template-only storage, and structural risks such as template permanence, spoofing, bias, passive capture, and 2FA. |
+| **Optional PIN Second Factor** | Toggleable **Require PIN** switch on the Login page that adds salted SHA-256 PIN verification after a successful face match. |
 
 ---
 
@@ -67,55 +78,96 @@ In deployed live demo mode (`LIVE_DEMO = true` in Secrets or environment variabl
 
 ```mermaid
 flowchart TD
-    A["Webcam Photo"] --> B["Face Detection (MTCNN)"]
-    B --> C["Feature Extraction (InceptionResnetV1)"]
-    C --> D["512-d Numeric Template"]
-    D --> E["Cosine Distance Calculation"]
-    F[("SQLite Stored Templates")] --> E
-    E --> G{"Distance < Threshold?"}
-    G -- "No (Distance ≥ Threshold)" --> H["Access Denied"]
-    G -- "Yes (Distance < Threshold)" --> I{"Require PIN Enabled?"}
-    I -- "No" --> J["Access Granted"]
-    I -- "Yes" --> K["Verify Salted PIN Hash"]
-    K -- "Valid PIN" --> J
-    K -- "Invalid PIN" --> H
+    A["Webcam Photo"] --> B["Face Detection & Alignment (MTCNN)"]
+    B --> C["512-d Numeric Template (InceptionResnetV1)"]
+    C --> D["Cosine Distance vs. Stored Templates"]
+    E[("Stored Templates")] --> D
+    D --> F{"Best Distance < Threshold?"}
+    F -- "No (Distance ≥ Threshold)" --> G["Access Denied"]
+    F -- "Yes (Distance < Threshold)" --> H{"Require PIN Enabled?"}
+    H -- "No" --> I["Access Granted"]
+    H -- "Yes" --> J["Verify Salted SHA-256 PIN Hash"]
+    J -- "Valid PIN" --> I
+    J -- "Invalid PIN" --> G
 ```
 
-- **Template**: A compact 512-dimensional vector of floating-point values generated by InceptionResnetV1 capturing distinctive facial geometry. Captured photos are processed in memory and never saved to disk.
-- **Distance**: Cosine distance ($d = 1 - \text{cosine similarity}$) measures vector divergence on a scale from 0.0 (identical direction) to 2.0 (opposite direction).
-- **Threshold**: The decision boundary ($\theta$). When the minimum distance between a probe frame and any enrolled template is below $\theta$, identity is confirmed; otherwise, access is rejected.
+- **Template**: A 512-number vector extracted from a cropped face by `InceptionResnetV1`; raw webcam photos are processed in memory and never saved to disk.
+- **Distance**: Cosine distance (`1 - cosine similarity`) measures how far apart two face vectors point, ranging from `0.0` (identical) to `2.0` (opposite).
+- **Threshold**: The decision cut-off (between `0.10` and `0.80`) set in the sidebar; a match succeeds only when the closest stored template has a distance strictly below this value.
+
+---
+
+## 🔄 Enrol and Login Flow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Streamlit Page
+    participant Model as Face Model (MTCNN + InceptionResnetV1)
+    participant Store as Storage (SQLite / Session State)
+
+    rect rgba(90, 85, 96, 0.25)
+        Note over User,Store: Enrolment (3 to 5 photos)
+        User->>UI: Enter Name, PIN, and capture 3–5 photos
+        loop For each captured photo
+            UI->>Model: Send image bytes
+            Model-->>UI: Return 512-d embedding
+        end
+        User->>UI: Click Save enrolment
+        UI->>UI: Average embeddings into one template
+        UI->>Store: Save Name, salted SHA-256 PIN hash, 512-d template
+        Store-->>UI: Enrolment saved
+    end
+
+    rect rgba(70, 52, 78, 0.25)
+        Note over User,Store: Login (with optional PIN)
+        User->>UI: Capture webcam photo
+        UI->>Model: Send probe image bytes
+        Model-->>UI: Return 512-d probe embedding
+        UI->>Store: Load enrolled templates
+        Store-->>UI: Return stored templates and PIN hashes
+        UI->>UI: Find minimum cosine distance and check threshold
+        alt Distance < Threshold
+            opt Require PIN toggled on
+                User->>UI: Enter 4-digit PIN
+                UI->>UI: Verify salted SHA-256 PIN hash
+            end
+            UI-->>User: Access granted
+        else Distance >= Threshold
+            UI-->>User: Access denied
+        end
+    end
+```
 
 ---
 
 ## 🧪 The Threshold Experiment
 
-Biometric authentication is never binary; it is an operating trade-off governed by the decision threshold. The table below presents real empirical measurements obtained from our evaluation on a small subset of the public Labeled Faces in the Wild (LFW) benchmark (14 people, 136 genuine pairs, 2,210 impostor pairs):
+Evaluation on a small subset of the public Labeled Faces in the Wild (LFW) dataset (**14 people**, **136 genuine pairs**, **2,210 impostor pairs**) illustrates how the cosine distance threshold controls the security-vs-usability trade-off:
 
-| Threshold ($\theta$) | False Accept Rate (FAR) | False Reject Rate (FRR) | Operational Meaning |
+| Threshold | FAR | FRR | Meaning |
 |:---:|:---:|:---:|---|
-| **0.40** | 0.05% | 17.65% | High security: nearly zero impostors breach the system, but approximately 1 in 6 genuine attempts is incorrectly rejected. |
-| **0.50** (Default) | 0.23% | 8.82% | Balanced default: keeps impostor acceptance very low while maintaining genuine rejection under 10%. |
-| **0.59** (EER) | 1.46% | 1.46% | Equal Error Rate: the theoretical crossover point where false acceptances and false rejections are identical. |
+| **0.40** | 0.05% | 17.65% | Strict security: almost all impostors are blocked, but roughly 1 in 6 genuine attempts is rejected. |
+| **0.50** | 0.23% | 8.82% | Balanced default: keeps impostor accepts under 0.25% while keeping genuine rejections under 10%. |
+| **0.59** | 1.46% | 1.46% | Equal Error Rate (EER): crossover point where false accepts and false rejects are equal. |
 
-The default threshold is set to 0.50 because it provides a strong security bias (FAR < 0.25%) while keeping false rejection under 10% for genuine users. Note clearly that this evaluation was conducted on a small, clean benchmark subset (14 people, 136 genuine pairs, 2,210 impostor pairs), so real-world error rates would be higher under unconstrained lighting, motion blur, varied camera sensors, and demographic diversity.
+The default threshold is set to **0.50** because it keeps false accepts very low (`0.23%`) without forcing genuine users above a `10%` rejection rate. Because this evaluation sample is small and relatively clean, real-world error rates would be higher across different lighting conditions, poses, cameras, and broader populations.
 
 ---
 
 ## 🛠️ Tech Stack
 
-| Layer | Tool / Library | Purpose |
+| Layer | Tool | Purpose |
 |---|---|---|
-| Language | Python (3.10+) | Application runtime and script logic |
-| Interface | Streamlit (1.45.1) | Reactive web UI, camera input component, and cached evaluation data |
-| Face Detection | facenet-pytorch (MTCNN, 2.6.0) | Multi-task cascaded face detection, bounding box cropping, and 160×160 alignment |
-| Feature Embedding | facenet-pytorch (InceptionResnetV1, 2.6.0) | Neural network pretrained on VGGFace2 producing 512-dimensional embeddings |
-| Deep Learning | PyTorch (`torch` 2.2.2+cpu, `torchvision` 0.17.2+cpu) | CPU-only tensor computation and model inference |
-| Matching & Math | NumPy (1.26.4) & Pandas (2.3.3) | Vector algebra, cosine distance calculation, error curves, and tabular summaries |
-| Storage | SQLite (`sqlite3`) / `st.session_state` | Local database in standard mode, or isolated session memory in `LIVE_DEMO` mode |
-| PIN Security | Python `hashlib` & `secrets` | Salted SHA-256 PIN hashing with cryptographically secure random salts |
-| Visualizations | Matplotlib (3.8.4) | Styled FAR/FRR trade-off curves and distance distribution histograms |
-| Benchmark Loader | scikit-learn (1.5.2) | Local LFW dataset loader (`fetch_lfw_people`) used by `precompute_lfw.py` |
-| Image Processing | Pillow (10.2.0) & OpenCV (`opencv-python-headless` 4.10.0.84) | In-memory frame conversion and image array manipulation |
+| Language | Python (`3.11+`) | Runtime and application modules |
+| Interface | `streamlit==1.45.1` | Multi-page web UI, camera input, `@st.cache_resource`, and `@st.cache_data` |
+| Face Detection | `facenet-pytorch==2.6.0` (`MTCNN`) | Face detection and 160x160 alignment on CPU |
+| Embedding Model | `facenet-pytorch==2.6.0` (`InceptionResnetV1`, `vggface2`) | Pretrained model extracting 512-d face embeddings on CPU |
+| Deep Learning | `torch==2.2.2+cpu`, `torchvision==0.17.2+cpu` | CPU-only tensor operations and inference |
+| Matching & Data | `numpy==1.26.4`, `pandas==2.3.3` | Cosine distance calculations, template averaging, tables, and CSV export |
+| Storage & Hashing | `sqlite3`, `hashlib`, `secrets` | Local SQLite storage (or `st.session_state` in `LIVE_DEMO`) and salted SHA-256 PIN hashing |
+| Charts | `matplotlib==3.8.4` | FAR/FRR curve and genuine/impostor distance histogram plots |
+| Dataset & Imaging | `scikit-learn==1.5.2`, `pillow==10.2.0`, `opencv-python-headless==4.10.0.84` | Precomputing LFW benchmark distances (`precompute_lfw.py`) and in-memory image decoding |
 
 ---
 
@@ -123,38 +175,55 @@ The default threshold is set to 0.50 because it provides a strong security bias 
 
 ```mermaid
 flowchart LR
-    subgraph Client["Browser Interface (Localhost)"]
-        UI["Streamlit Pages\n(Enrol, Login, Analysis, Test Log, About)"]
+    subgraph Frontend["Streamlit Frontend"]
+        PAGES["Pages: Enrol, Login, Analysis, Test Log, About"]
     end
 
-    subgraph Backend["Local Application Modules"]
-        APP["app.py\n(Router & Controller)"]
-        FACE["face_utils.py\n(MTCNN & InceptionResnetV1)"]
-        DB["db.py\n(SQLite Helpers)"]
-        STYLE["ui.py\n(Theme & Badges)"]
+    subgraph Modules["Application Modules"]
+        APP["app.py (Routing, State & Mode Adapters)"]
+        UI["ui.py (Theme CSS, Cards, Badges, Chart Styling)"]
+        FACE["face_utils.py (MTCNN + InceptionResnetV1 + Distance)"]
+        DB["db.py (SQLite CRUD & Salted PIN Hashing)"]
     end
 
-    subgraph Storage["Local Storage"]
-        SQL[("users.db\n(SQLite)")]
+    subgraph Data["Storage & Precomputed Data"]
+        SQL[("users.db (Local SQLite)")]
+        SESS[("st.session_state (Live Demo)")]
+        NPZ[("data/lfw_results.npz")]
     end
 
-    UI <--> APP
-    APP --> STYLE
+    PAGES <--> APP
+    APP --> UI
     APP <--> FACE
     APP <--> DB
     DB <--> SQL
+    APP <--> SESS
+    NPZ --> PAGES
 ```
 
-Everything runs locally as a self-contained application on a single machine; no external API or separate backend server is needed.
+Everything runs in a single Streamlit Python process, so no separate backend server is needed.
 
 ---
 
-## 🚀 Quick Start
+## 🔀 Two Modes
+
+| Aspect | Local Mode (`LIVE_DEMO = false`, default) | Live Demo Mode (`LIVE_DEMO = true`) |
+|---|---|---|
+| **How it is enabled** | Default when `LIVE_DEMO` is unset or `false` | Set `LIVE_DEMO = true` in `st.secrets` or `LIVE_DEMO=true` env var |
+| **Enrolment storage** | Persistent SQLite database (`users.db`) | Current visitor's `st.session_state` only (never touches SQLite) |
+| **Visitor isolation** | Shared local database across sessions on the machine | Each browser tab is isolated; visitors cannot see or match each other's faces |
+| **Test Log storage** | Persistent SQLite `test_logs` table | Session-only memory (cleared when the tab closes) |
+| **Consent notice** | Standard privacy card on Enrol | Explicit notice before camera input on Enrol and Login |
+| **Data deletion control** | **Delete** per user and **Delete all users** on Enrol | **Delete my data** button in the sidebar and on Enrol |
+
+---
+
+## 🚀 Quick Start (Run Locally)
 
 ### Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/your-username/TrashLock.git
+git clone https://github.com/bonkey24/TrashLock.git
 cd TrashLock
 python -m venv venv
 venv\Scripts\activate
@@ -165,7 +234,7 @@ streamlit run app.py
 ### macOS / Linux
 
 ```bash
-git clone https://github.com/your-username/TrashLock.git
+git clone https://github.com/bonkey24/TrashLock.git
 cd TrashLock
 python3 -m venv venv
 source venv/bin/activate
@@ -173,67 +242,101 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Once started, open **`http://localhost:8501`** in your browser.
+Then open **`http://localhost:8501`** in your browser.
 
-> **First-run notice:** On the first run, `facenet-pytorch` automatically downloads its pretrained weights (~107 MB). The **Analysis** page loads precomputed distances from `data/lfw_results.npz` instantly without downloading LFW on the server (you can optionally regenerate it locally with `python precompute_lfw.py`). The very first webcam match is slightly slower while PyTorch loads model weights into memory; subsequent matches run in fractions of a second.
+> **First-run note:** On your first run, `facenet-pytorch` downloads the pretrained `InceptionResnetV1` (`vggface2`) and `MTCNN` weights (~107 MB), and the very first face match is slower while PyTorch loads the models into CPU memory. Subsequent matches run much faster.
+
+### Optional: Regenerate Analysis Data
+
+```bash
+python precompute_lfw.py
+```
+
+This local helper downloads LFW into `lfw_data/` (if not already present), extracts 512-d embeddings locally, computes genuine and impostor cosine distances, and saves only the distance arrays and pair counts to `data/lfw_results.npz` (no raw images).
+
+---
+
+## ☁️ Deploy Your Own Copy
+
+```mermaid
+flowchart LR
+    A["Push Repo to GitHub"] --> B["Streamlit Community Cloud Builds (requirements.txt)"]
+    B --> C["Live Public URL (LIVE_DEMO = true)"]
+```
+
+1. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/) with your GitHub account.
+2. Click **Create app** and choose your GitHub repository (`bonkey24/TrashLock` or your fork).
+3. Set the branch to **`main`** and the main file path to **`app.py`**.
+4. Under **Advanced settings**, choose Python **`3.11`** (matching `.devcontainer/devcontainer.json`).
+5. In **App settings → Secrets**, add the live demo flag in TOML format:
+   ```toml
+   LIVE_DEMO = true
+   ```
+6. Click **Deploy**. Note that `requirements.txt` uses `--extra-index-url https://download.pytorch.org/whl/cpu` to install CPU-only PyTorch (`torch==2.2.2+cpu`, `torchvision==0.17.2+cpu`) and `opencv-python-headless`, avoiding heavy CUDA downloads.
 
 ---
 
 ## 📁 Project Structure
 
 ```
-biometric-prototype/
+TrashLock/
+├── .devcontainer/
+│   └── devcontainer.json       # Container setup pinning Python 3.11 and Streamlit port 8501
 ├── .streamlit/
-│   └── config.toml          # Dark theme tokens (background, primary yellow, cards)
+│   └── config.toml             # Dark theme palette and Streamlit browser telemetry setting
 ├── data/
-│   └── lfw_results.npz      # Precomputed LFW genuine/impostor distances (no raw images)
+│   └── lfw_results.npz         # Precomputed LFW genuine/impostor distances and pair counts
 ├── docs/
-│   └── screenshots/         # Interface screenshots and previews
-│       └── .gitkeep
-├── app.py                   # Streamlit application entry point and page routing
-├── db.py                    # SQLite database schema, user CRUD, PIN hashing, test logs
-├── face_utils.py            # MTCNN detection, InceptionResnetV1 embeddings, cosine distance
-├── precompute_lfw.py        # Local script to precompute data/lfw_results.npz from LFW
-├── ui.py                    # Stitch design system CSS, custom cards, and status badges
-├── requirements.txt         # Pinned CPU-only Python package dependencies
-├── README.md                # Project documentation and walkthrough
-└── users.db                 # Local SQLite database (created automatically, git-ignored)
+│   └── screenshots/            # App screenshots used in this README
+│       ├── .gitkeep            # Keeps the screenshots directory tracked
+│       ├── analysis.png        # Analysis page screenshot
+│       ├── enroll.png          # Enrol page screenshot
+│       ├── login-granted.png   # Login granted screenshot
+│       └── test-log.png        # Test Log page screenshot
+├── .gitignore                  # Excludes venv, caches, lfw_data, and local SQLite databases
+├── app.py                      # Main Streamlit entry point and all 5 pages
+├── db.py                       # SQLite schema, user/test log CRUD, and salted PIN hashing
+├── face_utils.py               # Cached CPU MTCNN + InceptionResnetV1 model loader and cosine distance
+├── precompute_lfw.py           # Local script to rebuild data/lfw_results.npz from LFW
+├── README.md                   # Project documentation
+├── requirements.txt            # Pinned CPU-only PyTorch and app dependencies
+├── ui.py                       # Custom CSS, cards, badges, HTML test log table, and plot styling
+└── users.db                    # Local SQLite database (created at runtime, git-ignored)
 ```
 
 ---
 
 ## 🔒 Privacy and Ethics
 
-- **Mathematical templates only**: Raw webcam photos are processed entirely in memory and immediately discarded. Only 512-dimensional floating-point vectors are stored.
-- **Salted PIN hashing**: Fallback PINs are never stored in plaintext. Each PIN is combined with a 32-character random salt and hashed with SHA-256.
-- **Local isolation**: The database `users.db` is git-ignored and never transmitted across the network or committed to source control.
-- **Informed consent**: Only enrol individuals who have explicitly agreed to participate in testing.
-- **Sensitive data**: Facial features constitute personal biometric data; treat all local templates with care.
+- **Numeric templates only**: Webcam photos are processed strictly in memory and immediately discarded; only 512-dimensional numeric embeddings are stored.
+- **Salted PIN hashing**: Fallback PINs are combined with a 32-character random salt and hashed with SHA-256 before storage.
+- **Local database git-ignored**: `users.db` and `*.db` are listed in `.gitignore` so local enrolments are never committed to version control.
+- **Ephemeral live demo**: With `LIVE_DEMO = true`, nothing is written to disk or shared across visitors—all session templates vanish when the tab closes or **Delete my data** is clicked.
+- **Consent and sensitivity**: Face embeddings represent sensitive biometric data; only enrol your own face or people who explicitly agree to participate.
 
 ---
 
 ## ⚠️ Limitations and Roadmap
 
 ### Known Limitations
-- **No liveness detection**: The current prototype cannot distinguish a live human face from a 2D photograph or a high-resolution phone screen replay.
-- **Small evaluation sample**: Benchmark figures reflect a small subset of clean, frontal benchmark images.
-- **Environmental sensitivity**: Harsh shadows, strong backlights, off-angle head tilts, and heavy accessories can trigger false rejections.
-- **Templates stored unencrypted**: Templates in `users.db` are stored as JSON arrays rather than encrypted at rest.
+- **No liveness detection**: RGB webcam frames cannot distinguish a real person from a printed photograph or phone screen replay.
+- **Small evaluation sample**: The benchmark metrics come from 14 people in LFW, so real-world accuracy will vary across wider demographics and environments.
+- **Lighting and pose sensitivity**: Dim lighting, strong backlight, or sharp head angles can cause face detection failures or false rejections.
+- **Unencrypted templates**: Numeric templates in `users.db` are stored as JSON arrays rather than encrypted at rest.
 
 ### Roadmap
 - [ ] Blink-based liveness detection
 - [ ] Larger and more varied dataset
 - [ ] Encrypted templates
-- [ ] Multi-user admin view
 
 ---
 
 ## 🔧 Troubleshooting
 
 <details>
-<summary>PowerShell script execution blocked</summary>
+<summary>PowerShell script execution blocked when activating venv</summary>
 
-If activating the virtual environment fails with an execution policy error on Windows, enable script execution for your user account:
+If Windows blocks `venv\Scripts\activate`, allow local scripts for your user account and retry:
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
@@ -243,34 +346,40 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 <details>
 <summary>Port 8501 already in use</summary>
 
-If another service is using port 8501, launch the application on an alternative port:
+Launch Streamlit on another port such as `8502`:
 
-```powershell
+```bash
 streamlit run app.py --server.port 8502
 ```
 </details>
 
 <details>
-<summary>Webcam not detected or camera access denied</summary>
+<summary>Webcam not detected or permission blocked</summary>
 
-Ensure your browser has granted camera access permissions to `localhost`. On Windows or macOS, verify that system privacy settings allow your browser to access the webcam.
+Make sure your browser is allowed to access the camera for `localhost` (or the Streamlit Cloud domain), close other apps locking the camera, and verify OS privacy settings permit browser webcam access.
 </details>
 
 <details>
-<summary>"No face detected" error during enrolment or login</summary>
+<summary>"No face detected" error</summary>
 
-MTCNN requires clear facial features to detect and crop a face:
-- Face the camera directly.
-- Ensure the room has balanced front lighting and avoid strong backlights or deep shadows.
-- Remove heavy sunglasses or items obscuring your eyes, nose, or mouth.
+MTCNN needs a clear, unobstructed view of your face:
+- Look directly toward the camera.
+- Use even front lighting and avoid harsh backlighting.
+- Remove items that cover your eyes, nose, or mouth.
 </details>
 
 <details>
-<summary>Enrolment invalidation after model changes</summary>
+<summary>Live demo app asleep or slow on first load</summary>
 
-Embedding models project faces into unique mathematical vector spaces. If the underlying model or pretrained weights are ever changed or updated, all previously enrolled users in `users.db` must be deleted and re-enrolled because embeddings from different models are incompatible.
+Free Streamlit Community Cloud apps sleep after inactivity and can take a short wait to wake up. On the first face capture after startup, loading `MTCNN` and `InceptionResnetV1` weights into CPU memory also adds a brief delay before matching becomes fast.
+</details>
+
+<details>
+<summary>What happens if the embedding model ever changes?</summary>
+
+Embeddings from different face recognition models are not compatible. If the embedding model in `face_utils.py` is ever changed, delete `users.db` (or clear enrolled users) and re-enrol every participant so stored templates match the new vector space.
 </details>
 
 ---
 
-_This project is an educational prototype and is not intended for production security use._
+*TrashLock is an educational prototype and is not intended for production security use.*
