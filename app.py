@@ -20,6 +20,9 @@ Architecture:
 
 import os
 import io
+import hashlib
+import secrets
+from datetime import datetime
 from collections import defaultdict
 import streamlit as st
 import numpy as np
@@ -28,16 +31,16 @@ import matplotlib.pyplot as plt
 from sklearn.datasets import fetch_lfw_people
 
 from db import (
-    init_db,
-    save_user,
-    load_users,
-    delete_user,
-    delete_all_users,
-    user_exists,
+    init_db as db_init_db,
+    save_user as db_save_user,
+    load_users as db_load_users,
+    delete_user as db_delete_user,
+    delete_all_users as db_delete_all_users,
+    user_exists as db_user_exists,
     verify_pin,
-    save_test_log,
-    load_test_logs,
-    clear_test_logs,
+    save_test_log as db_save_test_log,
+    load_test_logs as db_load_test_logs,
+    clear_test_logs as db_clear_test_logs,
 )
 from face_utils import get_embedding, cosine_distance, average_templates
 from ui import (
@@ -53,6 +56,29 @@ from ui import (
     style_figure,
 )
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+LFW_DATA_DIR = os.path.join(BASE_DIR, "lfw_data")
+PRECOMPUTED_LFW_PATH = os.path.join(BASE_DIR, "data", "lfw_results.npz")
+
+CONSENT_NOTICE = (
+    "Your photo is processed in memory and never saved. "
+    "Your template is deleted when you close this tab."
+)
+
+
+def _get_live_demo_flag() -> bool:
+    """Read LIVE_DEMO from st.secrets or environment variable (default False)."""
+    try:
+        if "LIVE_DEMO" in st.secrets:
+            val = st.secrets["LIVE_DEMO"]
+            if isinstance(val, bool):
+                return val
+            return str(val).strip().lower() in ("1", "true", "yes", "on")
+    except Exception:
+        pass
+    return os.environ.get("LIVE_DEMO", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 # ---------------------------------------------------------------------------
 # App configuration (must be called first)
 # ---------------------------------------------------------------------------
@@ -65,8 +91,111 @@ st.set_page_config(
 # Inject custom Stitch CSS and Google Fonts
 inject_css()
 
-# Ensure the SQLite database tables exist on startup
-init_db()
+LIVE_DEMO = _get_live_demo_flag()
+
+if LIVE_DEMO:
+    if "demo_users" not in st.session_state:
+        st.session_state.demo_users = []
+    if "demo_next_user_id" not in st.session_state:
+        st.session_state.demo_next_user_id = 1
+    if "demo_test_logs" not in st.session_state:
+        st.session_state.demo_test_logs = []
+    if "demo_next_log_id" not in st.session_state:
+        st.session_state.demo_next_log_id = 1
+else:
+    # Ensure the SQLite database tables exist on startup in local mode
+    db_init_db()
+
+
+# ---------------------------------------------------------------------------
+# Storage adapters (Session-only in LIVE_DEMO, SQLite in local mode)
+# ---------------------------------------------------------------------------
+def app_user_exists(name: str) -> bool:
+    if LIVE_DEMO:
+        clean = name.strip().lower()
+        return any(u["name"].strip().lower() == clean for u in st.session_state.demo_users)
+    return db_user_exists(name)
+
+
+def app_save_user(name: str, pin: str, embedding):
+    if LIVE_DEMO:
+        emb_list = embedding.tolist() if hasattr(embedding, "tolist") else list(embedding)
+        salt = secrets.token_hex(16)
+        pin_hash = hashlib.sha256((salt + pin).encode()).hexdigest()
+        user_id = st.session_state.demo_next_user_id
+        st.session_state.demo_next_user_id += 1
+        st.session_state.demo_users.append(
+            {
+                "id": user_id,
+                "name": name.strip(),
+                "pin_hash": pin_hash,
+                "pin_salt": salt,
+                "embedding": emb_list,
+            }
+        )
+        return
+    db_save_user(name, pin, embedding)
+
+
+def app_load_users() -> list[dict]:
+    if LIVE_DEMO:
+        return list(st.session_state.demo_users)
+    return db_load_users()
+
+
+def app_delete_user(user_id: int):
+    if LIVE_DEMO:
+        st.session_state.demo_users = [
+            u for u in st.session_state.demo_users if u["id"] != user_id
+        ]
+        return
+    db_delete_user(user_id)
+
+
+def app_delete_all_users():
+    if LIVE_DEMO:
+        st.session_state.demo_users = []
+        return
+    db_delete_all_users()
+
+
+def app_save_test_log(test_case: str, expected: str, actual: str, status: str):
+    if LIVE_DEMO:
+        log_id = st.session_state.demo_next_log_id
+        st.session_state.demo_next_log_id += 1
+        st.session_state.demo_test_logs.append(
+            {
+                "id": log_id,
+                "test_case": test_case.strip(),
+                "expected": expected.strip(),
+                "actual": actual.strip(),
+                "status": status.strip(),
+                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            }
+        )
+        return
+    db_save_test_log(test_case, expected, actual, status)
+
+
+def app_load_test_logs() -> list[dict]:
+    if LIVE_DEMO:
+        return list(st.session_state.demo_test_logs)
+    return db_load_test_logs()
+
+
+def app_clear_test_logs():
+    if LIVE_DEMO:
+        st.session_state.demo_test_logs = []
+        return
+    db_clear_test_logs()
+
+
+def clear_live_demo_data():
+    """Delete all session-scoped enrolments, captured frames, and test logs."""
+    st.session_state.demo_users = []
+    st.session_state.enrol_embeddings = []
+    st.session_state.demo_test_logs = []
+    st.session_state.pop("last_login_match", None)
 
 
 # ===========================================================================
@@ -115,7 +244,7 @@ def page_enrol():
 
                     # Robustness: Duplicate name check
                     try:
-                        if user_exists(clean_name):
+                        if app_user_exists(clean_name):
                             st.error(
                                 f"⚠️ A participant named **'{clean_name}'** is already enrolled. "
                                 "Please choose a distinct name or delete the previous enrolment below."
@@ -125,10 +254,15 @@ def page_enrol():
                         st.error(f"Database error during name verification: {e}")
                         return
 
-                    with st.spinner("Averaging templates and storing in database..."):
+                    spinner_msg = (
+                        "Averaging templates and storing in session..."
+                        if LIVE_DEMO
+                        else "Averaging templates and storing in database..."
+                    )
+                    with st.spinner(spinner_msg):
                         try:
                             template = average_templates(st.session_state.enrol_embeddings)
-                            save_user(clean_name, clean_pin, template)
+                            app_save_user(clean_name, clean_pin, template)
                             st.success(f"🎉 **{clean_name}** enrolled successfully!")
                             st.session_state.enrol_embeddings = []
                             st.rerun()
@@ -141,7 +275,7 @@ def page_enrol():
         st.markdown("<div style='margin-top: 16px;'></div>", unsafe_allow_html=True)
         with st.container(border=True):
             try:
-                enrolled_users = load_users()
+                enrolled_users = app_load_users()
             except Exception as e:
                 enrolled_users = []
                 st.error(f"Error loading enrolled users: {e}")
@@ -164,21 +298,27 @@ def page_enrol():
                     with u_col2:
                         if st.button("Delete", key=f"del_user_{u['id']}", type="secondary", use_container_width=True):
                             try:
-                                delete_user(u["id"])
+                                app_delete_user(u["id"])
                                 st.success(f"Deleted {u['name']}.")
                                 st.rerun()
                             except Exception as e:
                                 st.error(f"Error deleting user: {e}")
 
                 st.divider()
-                if st.button("🗑️ Delete all users", type="secondary", use_container_width=True):
-                    try:
-                        delete_all_users()
-                        st.session_state.enrol_embeddings = []
-                        st.warning("All enrolled users have been deleted from the database.")
+                if LIVE_DEMO:
+                    if st.button("🗑️ Delete my data", key="enrol_delete_my_data", type="secondary", use_container_width=True):
+                        clear_live_demo_data()
+                        st.warning("Your session template and data have been deleted.")
                         st.rerun()
-                    except Exception as e:
-                        st.error(f"Error resetting database: {e}")
+                else:
+                    if st.button("🗑️ Delete all users", type="secondary", use_container_width=True):
+                        try:
+                            app_delete_all_users()
+                            st.session_state.enrol_embeddings = []
+                            st.warning("All enrolled users have been deleted from the database.")
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Error resetting database: {e}")
 
     with col_cam:
         with st.container(border=True):
@@ -203,6 +343,9 @@ def page_enrol():
                 )
 
             st.progress(taken / 5)
+
+            if LIVE_DEMO:
+                st.info(f"🔒 {CONSENT_NOTICE}")
 
             if taken < 5:
                 photo = st.camera_input(f"Capture photo {taken + 1} of 5", key=f"enrol_cam_{taken}")
@@ -243,7 +386,7 @@ def page_login():
         require_pin = st.toggle("Require PIN", value=False, help="Enable two-factor authentication.")
 
     try:
-        users = load_users()
+        users = app_load_users()
     except Exception as e:
         users = []
         st.error(f"Database error loading users: {e}")
@@ -258,6 +401,8 @@ def page_login():
     with col_cam:
         with st.container(border=True):
             card("Webcam feed", "Align face in camera and capture frame")
+            if LIVE_DEMO:
+                st.info(f"🔒 {CONSENT_NOTICE}")
             photo = st.camera_input("Take a photo to authenticate", key="login_camera")
 
     with col_res:
@@ -318,10 +463,27 @@ def page_login():
 # PAGE 3: Analysis (Biometric Performance Evaluation)
 # ===========================================================================
 @st.cache_data(show_spinner=False)
+def _load_precomputed_lfw(path: str) -> dict:
+    """Load precomputed LFW distance arrays and counts from disk (no raw images)."""
+    with np.load(path) as data:
+        return {
+            "genuine_distances": np.array(data["genuine_distances"], dtype=np.float64),
+            "impostor_distances": np.array(data["impostor_distances"], dtype=np.float64),
+            "num_people": int(data["num_people"]),
+            "num_genuine_pairs": int(data["num_genuine_pairs"]),
+            "num_impostor_pairs": int(data["num_impostor_pairs"]),
+        }
+
+
+@st.cache_data(show_spinner=False)
 def _load_lfw_dataset():
-    """Load LFW dataset with min_faces_per_person=10 from the project workspace."""
-    data_home = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lfw_data")
-    return fetch_lfw_people(data_home=data_home, min_faces_per_person=10, color=True)
+    """Load local LFW dataset with min_faces_per_person=10 (never downloads on server)."""
+    return fetch_lfw_people(
+        data_home=LFW_DATA_DIR,
+        min_faces_per_person=10,
+        color=True,
+        download_if_missing=False,
+    )
 
 
 @st.cache_data(show_spinner=False)
@@ -340,16 +502,26 @@ def page_analysis():
         unsafe_allow_html=True
     )
 
-    # State container for loaded LFW embeddings
-    if "lfw_embeddings" not in st.session_state:
-        st.session_state.lfw_embeddings = None
+    # State container for loaded/precomputed LFW distance results
+    if "lfw_results" not in st.session_state:
+        st.session_state.lfw_results = None
 
-    # Load button
-    col_btn, _ = st.columns([1, 3])
-    with col_btn:
-        load_clicked = st.button("📥 Load LFW sample", type="primary", use_container_width=True)
+    # Load precomputed LFW distances by default so server never downloads LFW at runtime
+    if st.session_state.lfw_results is None and os.path.isfile(PRECOMPUTED_LFW_PATH):
+        try:
+            st.session_state.lfw_results = _load_precomputed_lfw(PRECOMPUTED_LFW_PATH)
+        except Exception as e:
+            st.error(f"Error loading precomputed LFW results: {e}")
 
-    if load_clicked:
+    # "Load LFW sample" button appears only if the local lfw_data folder exists
+    has_local_lfw = os.path.isdir(LFW_DATA_DIR)
+    load_clicked = False
+    if has_local_lfw:
+        col_btn, _ = st.columns([1, 3])
+        with col_btn:
+            load_clicked = st.button("📥 Load LFW sample", type="primary", use_container_width=True)
+
+    if load_clicked and has_local_lfw:
         with st.spinner("Loading LFW face images from disk..."):
             try:
                 lfw = _load_lfw_dataset()
@@ -398,13 +570,41 @@ def page_analysis():
         progress_bar.empty()
 
         valid_embeddings = {k: v for k, v in person_embeddings.items() if len(v) >= 2}
-        st.session_state.lfw_embeddings = valid_embeddings
+
+        from itertools import combinations
+        genuine_distances = []
+        impostor_distances = []
+
+        for embs in valid_embeddings.values():
+            for e1, e2 in combinations(embs, 2):
+                genuine_distances.append(cosine_distance(e1, e2))
+
+        person_names = list(valid_embeddings.keys())
+        for i in range(len(person_names)):
+            for j in range(i + 1, len(person_names)):
+                for e1 in valid_embeddings[person_names[i]]:
+                    for e2 in valid_embeddings[person_names[j]]:
+                        impostor_distances.append(cosine_distance(e1, e2))
+
+        gen_arr = np.array(genuine_distances, dtype=np.float64)
+        imp_arr = np.array(impostor_distances, dtype=np.float64)
+
+        st.session_state.lfw_results = {
+            "genuine_distances": gen_arr,
+            "impostor_distances": imp_arr,
+            "num_people": len(valid_embeddings),
+            "num_genuine_pairs": len(gen_arr),
+            "num_impostor_pairs": len(imp_arr),
+        }
         st.success(f"✅ Processed {len(tasks)} images ({skipped_faces} skipped) across {len(valid_embeddings)} people!")
         st.rerun()
 
-    # Robustness: Opening Analysis before loading data
-    if st.session_state.lfw_embeddings is None:
-        st.info("👆 Click **Load LFW sample** above to load face images, extract embeddings, and generate biometric curves.")
+    # Robustness: Opening Analysis when neither precomputed file nor local LFW exists
+    if st.session_state.lfw_results is None:
+        if has_local_lfw:
+            st.info("👆 Click **Load LFW sample** above to load face images, extract embeddings, and generate biometric curves.")
+        else:
+            st.info("ℹ️ Precomputed LFW evaluation data (`data/lfw_results.npz`) was not found. Run `python precompute_lfw.py` locally to generate it.")
         st.caption(
             "ℹ️ **Public Dataset Note:** Labeled Faces in the Wild (LFW) is a public benchmark dataset. "
             "Measured error rates (FAR, FRR, EER) depend on sample size, crop alignment, lighting, pose, "
@@ -412,35 +612,21 @@ def page_analysis():
         )
         return
 
-    embeddings_dict = st.session_state.lfw_embeddings
-
-    # --- Build genuine and impostor pairs ---
-    from itertools import combinations
-    genuine_distances = []
-    impostor_distances = []
-
-    for person_name, embs in embeddings_dict.items():
-        for e1, e2 in combinations(embs, 2):
-            genuine_distances.append(cosine_distance(e1, e2))
-
-    person_names = list(embeddings_dict.keys())
-    for i in range(len(person_names)):
-        for j in range(i + 1, len(person_names)):
-            for e1 in embeddings_dict[person_names[i]]:
-                for e2 in embeddings_dict[person_names[j]]:
-                    impostor_distances.append(cosine_distance(e1, e2))
-
-    gen_arr = np.array(genuine_distances)
-    imp_arr = np.array(impostor_distances)
+    results = st.session_state.lfw_results
+    gen_arr = results["genuine_distances"]
+    imp_arr = results["impostor_distances"]
+    num_people = results["num_people"]
+    num_genuine_pairs = results["num_genuine_pairs"]
+    num_impostor_pairs = results["num_impostor_pairs"]
 
     # Top 3 Dataset Summary Metric Cards matching analysis.html
     m1, m2, m3 = st.columns(3)
     with m1:
-        metric_card("People", len(embeddings_dict), "LFW images per person")
+        metric_card("People", num_people, "LFW images per person")
     with m2:
-        metric_card("Genuine pairs", len(gen_arr), "Same-identity comparisons")
+        metric_card("Genuine pairs", num_genuine_pairs, "Same-identity comparisons")
     with m3:
-        metric_card("Impostor pairs", len(imp_arr), "Cross-identity comparisons")
+        metric_card("Impostor pairs", num_impostor_pairs, "Cross-identity comparisons")
 
     # --- FAR, FRR, and EER calculations ---
     threshold_range = np.linspace(0.10, 0.80, 71)
@@ -595,8 +781,8 @@ def page_test_log():
             unsafe_allow_html=True
         )
 
-    # Load test logs from SQLite (starts empty, no seeding)
-    logs = load_test_logs()
+    # Load test logs (session-only in LIVE_DEMO, SQLite in local mode)
+    logs = app_load_test_logs()
 
     # Download CSV button
     with col_h2:
@@ -663,7 +849,7 @@ def page_test_log():
                 elif not clean_actual:
                     st.error("⚠️ Please enter the actual result before saving.")
                 else:
-                    save_test_log(clean_test_case, expected_val, clean_actual, status_choice)
+                    app_save_test_log(clean_test_case, expected_val, clean_actual, status_choice)
                     st.success("Test case added successfully!")
                     st.rerun()
 
@@ -677,7 +863,7 @@ def page_test_log():
         if logs:
             st.markdown("<div style='margin-top: 16px;'></div>", unsafe_allow_html=True)
             if st.button("🗑️ Clear Test Log", type="secondary"):
-                clear_test_logs()
+                app_clear_test_logs()
                 st.warning("All test log entries cleared.")
                 st.rerun()
 
@@ -832,6 +1018,14 @@ st.sidebar.markdown(
     """,
     unsafe_allow_html=True
 )
+
+if LIVE_DEMO:
+    st.sidebar.markdown("<div style='margin-top: 20px; border-top: 1px solid #9D8D8F; padding-top: 16px;'></div>", unsafe_allow_html=True)
+    st.sidebar.caption("Live demo mode: data stays in this browser session only.")
+    if st.sidebar.button("🗑️ Delete my data", key="sidebar_delete_my_data", type="secondary", use_container_width=True):
+        clear_live_demo_data()
+        st.sidebar.success("Session data deleted.")
+        st.rerun()
 
 # Execute the selected page handler
 PAGES[selected_page]()

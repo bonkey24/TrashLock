@@ -17,12 +17,22 @@ TrashLock is an educational face-login demonstration where you can drag the matc
 
 ---
 
+## 🌐 Live Demo
+
+Try TrashLock in your browser on Streamlit Community Cloud:
+
+**[Launch TrashLock Live Demo](https://your-app-name.streamlit.app/)** _(replace with your deployed Streamlit Cloud URL)_
+
+In deployed live demo mode (`LIVE_DEMO = true` in Secrets or environment variables), all enrolments and test logs live exclusively in your browser session memory (`st.session_state`), never in a shared database, and a consent notice plus a **Delete my data** button let you wipe your session template at any time.
+
+---
+
 ## ⚡ See It in 60 Seconds
 
 1. **Enrol a face**: Open the **Enrol** page, enter a username and an optional PIN, capture 3 to 5 webcam snapshots, and save the averaged biometric template.
 2. **Log in**: Navigate to the **Login** page, face the camera, and capture a photo to authenticate against enrolled templates in real time.
 3. **Drag the threshold slider**: Adjust the **Match threshold** slider in the sidebar from strict (e.g., 0.30) to lenient (e.g., 0.70) to watch how the access decision immediately changes between granted and denied.
-4. **Open Analysis**: Switch to the **Analysis** page, load the benchmark dataset sample, and inspect how threshold shifts affect error rates on interactive trade-off curves.
+4. **Open Analysis**: Switch to the **Analysis** page to inspect precomputed FAR/FRR trade-off curves and distance distributions as you move the threshold slider.
 
 ---
 
@@ -99,13 +109,13 @@ The default threshold is set to 0.50 because it provides a strong security bias 
 | Interface | Streamlit (1.45.1) | Reactive web UI, camera input component, and cached evaluation data |
 | Face Detection | facenet-pytorch (MTCNN, 2.6.0) | Multi-task cascaded face detection, bounding box cropping, and 160×160 alignment |
 | Feature Embedding | facenet-pytorch (InceptionResnetV1, 2.6.0) | Neural network pretrained on VGGFace2 producing 512-dimensional embeddings |
-| Deep Learning | PyTorch (`torch` 2.2.2, `torchvision` 0.17.2) | CPU tensor computation and model inference |
-| Matching & Math | NumPy (1.26.4) & SciPy (1.13.1) | Vector algebra, cosine distance calculation, and error curve sweeps |
-| Storage | SQLite (`sqlite3`) | Embedded database storing numeric templates and test logs |
+| Deep Learning | PyTorch (`torch` 2.2.2+cpu, `torchvision` 0.17.2+cpu) | CPU-only tensor computation and model inference |
+| Matching & Math | NumPy (1.26.4) & Pandas (2.3.3) | Vector algebra, cosine distance calculation, error curves, and tabular summaries |
+| Storage | SQLite (`sqlite3`) / `st.session_state` | Local database in standard mode, or isolated session memory in `LIVE_DEMO` mode |
 | PIN Security | Python `hashlib` & `secrets` | Salted SHA-256 PIN hashing with cryptographically secure random salts |
 | Visualizations | Matplotlib (3.8.4) | Styled FAR/FRR trade-off curves and distance distribution histograms |
-| Benchmark Loader | scikit-learn (1.5.2) | Public LFW dataset loader (`fetch_lfw_people`) |
-| Image Processing | Pillow (10.2.0) & OpenCV (`opencv-python-headless`) | In-memory frame conversion and image array manipulation |
+| Benchmark Loader | scikit-learn (1.5.2) | Local LFW dataset loader (`fetch_lfw_people`) used by `precompute_lfw.py` |
+| Image Processing | Pillow (10.2.0) & OpenCV (`opencv-python-headless` 4.10.0.84) | In-memory frame conversion and image array manipulation |
 
 ---
 
@@ -165,7 +175,7 @@ streamlit run app.py
 
 Once started, open **`http://localhost:8501`** in your browser.
 
-> **First-run notice:** On the first run, `facenet-pytorch` automatically downloads its pretrained weights (~107 MB), and the first evaluation on the Analysis page downloads the LFW subset (~200 MB). The very first webcam match is slightly slower while PyTorch loads model weights into memory; subsequent matches run in fractions of a second.
+> **First-run notice:** On the first run, `facenet-pytorch` automatically downloads its pretrained weights (~107 MB). The **Analysis** page loads precomputed distances from `data/lfw_results.npz` instantly without downloading LFW on the server (you can optionally regenerate it locally with `python precompute_lfw.py`). The very first webcam match is slightly slower while PyTorch loads model weights into memory; subsequent matches run in fractions of a second.
 
 ---
 
@@ -175,14 +185,17 @@ Once started, open **`http://localhost:8501`** in your browser.
 biometric-prototype/
 ├── .streamlit/
 │   └── config.toml          # Dark theme tokens (background, primary yellow, cards)
+├── data/
+│   └── lfw_results.npz      # Precomputed LFW genuine/impostor distances (no raw images)
 ├── docs/
 │   └── screenshots/         # Interface screenshots and previews
 │       └── .gitkeep
 ├── app.py                   # Streamlit application entry point and page routing
 ├── db.py                    # SQLite database schema, user CRUD, PIN hashing, test logs
 ├── face_utils.py            # MTCNN detection, InceptionResnetV1 embeddings, cosine distance
+├── precompute_lfw.py        # Local script to precompute data/lfw_results.npz from LFW
 ├── ui.py                    # Stitch design system CSS, custom cards, and status badges
-├── requirements.txt         # Pinned Python package dependencies
+├── requirements.txt         # Pinned CPU-only Python package dependencies
 ├── README.md                # Project documentation and walkthrough
 └── users.db                 # Local SQLite database (created automatically, git-ignored)
 ```

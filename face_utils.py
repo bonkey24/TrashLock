@@ -14,25 +14,27 @@ Key functions:
 import io
 import numpy as np
 from PIL import Image
+import streamlit as st
 import torch
 from facenet_pytorch import MTCNN, InceptionResnetV1
 
-# Select CPU device (fast, lightweight, and requires no GPU drivers)
-_device = torch.device("cpu")
 
-# Initialise MTCNN face detector
-# - image_size=160 matches InceptionResnetV1 input shape
-# - keep_all=False returns the single most prominent detected face
-_mtcnn = MTCNN(
-    image_size=160,
-    margin=0,
-    min_face_size=20,
-    keep_all=False,
-    device=_device
-)
-
-# Initialise InceptionResnetV1 pretrained on VGGFace2
-_resnet = InceptionResnetV1(pretrained="vggface2", device=_device).eval()
+@st.cache_resource(show_spinner=False)
+def load_models():
+    """
+    Load MTCNN face detector and InceptionResnetV1 embedding model once on CPU.
+    Cached across sessions with st.cache_resource.
+    """
+    device = torch.device("cpu")
+    mtcnn = MTCNN(
+        image_size=160,
+        margin=0,
+        min_face_size=20,
+        keep_all=False,
+        device=device,
+    )
+    resnet = InceptionResnetV1(pretrained="vggface2", device=device).eval()
+    return mtcnn, resnet
 
 
 # ---------------------------------------------------------------------------
@@ -64,8 +66,10 @@ def get_embedding(image) -> np.ndarray:
     else:
         raise TypeError(f"Unsupported image type: {type(image)}. Expected bytes or np.ndarray.")
 
+    mtcnn, resnet = load_models()
+
     # MTCNN returns a cropped face tensor (3, 160, 160) or None if no face detected
-    face_tensor = _mtcnn(pil_img)
+    face_tensor = mtcnn(pil_img)
     if face_tensor is None:
         raise ValueError(
             "No face detected in the photo. "
@@ -74,7 +78,7 @@ def get_embedding(image) -> np.ndarray:
 
     # Compute 512-d embedding with InceptionResnetV1
     with torch.no_grad():
-        embedding = _resnet(face_tensor.unsqueeze(0)).squeeze(0).cpu().numpy()
+        embedding = resnet(face_tensor.unsqueeze(0)).squeeze(0).cpu().numpy()
 
     return embedding.astype(np.float32)
 

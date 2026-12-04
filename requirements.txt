@@ -1,11 +1,11 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
 streamlit==1.45.1
-torch==2.2.2
-torchvision==0.17.2
+torch==2.2.2+cpu
+torchvision==0.17.2+cpu
 facenet-pytorch==2.6.0
 pillow==10.2.0
 numpy==1.26.4
-opencv-python-headless>=4.9,<5.0
+pandas==2.3.3
+opencv-python-headless==4.10.0.84
 scikit-learn==1.5.2
 matplotlib==3.8.4
-scipy==1.13.1
-contourpy==1.2.1
