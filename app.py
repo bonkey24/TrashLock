@@ -194,6 +194,8 @@ def clear_live_demo_data():
     """Delete all session-scoped enrolments, captured frames, and test logs."""
     st.session_state.demo_users = []
     st.session_state.enrol_embeddings = []
+    st.session_state.enrol_photo_count = 0
+    st.session_state.enrol_cam_id = st.session_state.get("enrol_cam_id", 0) + 1
     st.session_state.demo_test_logs = []
     st.session_state.pop("last_login_match", None)
 
@@ -211,49 +213,77 @@ def page_enrol():
         unsafe_allow_html=True
     )
 
+    # Initialise persistent session state for enrolment embeddings, counter, and camera key
+    if "enrol_embeddings" not in st.session_state:
+        st.session_state.enrol_embeddings = []
+    if "enrol_photo_count" not in st.session_state:
+        st.session_state.enrol_photo_count = len(st.session_state.enrol_embeddings)
+    if "enrol_cam_id" not in st.session_state:
+        st.session_state.enrol_cam_id = 0
+
+    # Reset form fields before widget instantiation if a previous save completed
+    if st.session_state.pop("enrol_reset_form", False):
+        st.session_state["enrol_name"] = ""
+        st.session_state["enrol_pin"] = ""
+
+    # Display persisted success banner after save + rerun
+    if "enrol_success_msg" in st.session_state:
+        st.success(st.session_state.pop("enrol_success_msg"))
+
+    total_max = 5
+    min_required = 3
+    taken = st.session_state.enrol_photo_count
+
     col_form, col_cam = st.columns([5, 7], gap="large")
 
     with col_form:
         with st.container(border=True):
-            card("Participant details", "Assign a display name and optional fallback PIN.")
+            card("Participant details", "Assign a display name and fallback PIN.")
             name = st.text_input("Name", placeholder="Enter full name", key="enrol_name")
             pin = st.text_input("PIN", type="password", placeholder="4-digit PIN", key="enrol_pin")
             st.caption("Used when Require PIN is active during login")
 
-            if "enrol_embeddings" not in st.session_state:
-                st.session_state.enrol_embeddings = []
+            clean_name = name.strip()
+            clean_pin = pin.strip()
 
-            total_max = 5
-            min_required = 3
-            taken = len(st.session_state.enrol_embeddings)
+            missing_items = []
+            if not clean_name:
+                missing_items.append("a name")
+            if not clean_pin:
+                missing_items.append("a PIN")
+            if taken < min_required:
+                remaining = min_required - taken
+                missing_items.append(f"{remaining} more photo{'s' if remaining != 1 else ''}")
 
-            if taken >= min_required:
-                if st.button("💾 Save enrolment", type="primary", use_container_width=True):
-                    clean_name = name.strip()
-                    clean_pin = pin.strip()
+            can_save = len(missing_items) == 0
 
-                    # Robustness: Empty name check
-                    if not clean_name:
-                        st.error("⚠️ Please enter a name before saving.")
-                        return
+            save_clicked = st.button(
+                "💾 Save enrolment",
+                type="primary",
+                use_container_width=True,
+                disabled=not can_save,
+                key="enrol_save_btn",
+            )
+            if not can_save:
+                st.caption(f"Missing to save: {', '.join(missing_items)}.")
+            else:
+                st.caption("Ready to save your biometric template.")
 
-                    # Robustness: Empty PIN check
-                    if not clean_pin:
-                        st.error("⚠️ Please enter a PIN before saving.")
-                        return
+            if save_clicked and can_save:
+                # Duplicate name check
+                duplicate_found = False
+                try:
+                    duplicate_found = app_user_exists(clean_name)
+                except Exception as e:
+                    st.error(f"Could not verify participant name ({type(e).__name__}): {e}")
+                    duplicate_found = None
 
-                    # Robustness: Duplicate name check
-                    try:
-                        if app_user_exists(clean_name):
-                            st.error(
-                                f"⚠️ A participant named **'{clean_name}'** is already enrolled. "
-                                "Please choose a distinct name or delete the previous enrolment below."
-                            )
-                            return
-                    except Exception as e:
-                        st.error(f"Database error during name verification: {e}")
-                        return
-
+                if duplicate_found is True:
+                    st.error(
+                        f"⚠️ A participant named **'{clean_name}'** is already enrolled. "
+                        "Please choose a distinct name or delete the previous enrolment below."
+                    )
+                elif duplicate_found is False:
                     spinner_msg = (
                         "Averaging templates and storing in session..."
                         if LIVE_DEMO
@@ -263,11 +293,17 @@ def page_enrol():
                         try:
                             template = average_templates(st.session_state.enrol_embeddings)
                             app_save_user(clean_name, clean_pin, template)
-                            st.success(f"🎉 **{clean_name}** enrolled successfully!")
                             st.session_state.enrol_embeddings = []
+                            st.session_state.enrol_photo_count = 0
+                            st.session_state.enrol_cam_id += 1
+                            st.session_state.enrol_reset_form = True
+                            if LIVE_DEMO:
+                                st.session_state.enrol_success_msg = f"Enrolled: {clean_name}. Now open Login."
+                            else:
+                                st.session_state.enrol_success_msg = f"Enrolled: {clean_name}. Now open Login."
                             st.rerun()
                         except Exception as e:
-                            st.error(f"Database error while saving user: {e}")
+                            st.error(f"Could not save enrolment ({type(e).__name__}): {e}")
 
             privacy_note()
 
@@ -278,7 +314,7 @@ def page_enrol():
                 enrolled_users = app_load_users()
             except Exception as e:
                 enrolled_users = []
-                st.error(f"Error loading enrolled users: {e}")
+                st.error(f"Error loading enrolled users ({type(e).__name__}): {e}")
 
             card("Enrolled participants", f"{len(enrolled_users)} identity/identities currently enrolled")
 
@@ -302,7 +338,7 @@ def page_enrol():
                                 st.success(f"Deleted {u['name']}.")
                                 st.rerun()
                             except Exception as e:
-                                st.error(f"Error deleting user: {e}")
+                                st.error(f"Error deleting user ({type(e).__name__}): {e}")
 
                 st.divider()
                 if LIVE_DEMO:
@@ -315,17 +351,16 @@ def page_enrol():
                         try:
                             app_delete_all_users()
                             st.session_state.enrol_embeddings = []
+                            st.session_state.enrol_photo_count = 0
+                            st.session_state.enrol_cam_id += 1
                             st.warning("All enrolled users have been deleted from the database.")
                             st.rerun()
                         except Exception as e:
-                            st.error(f"Error resetting database: {e}")
+                            st.error(f"Error resetting database ({type(e).__name__}): {e}")
 
     with col_cam:
         with st.container(border=True):
-            if "enrol_embeddings" not in st.session_state:
-                st.session_state.enrol_embeddings = []
-
-            taken = len(st.session_state.enrol_embeddings)
+            taken = st.session_state.enrol_photo_count
 
             col_hdr1, col_hdr2 = st.columns([3, 2])
             with col_hdr1:
@@ -335,35 +370,49 @@ def page_enrol():
                     f"""
                     <div style="text-align: right; margin-top: 4px;">
                         <span style="background-color: #FAED26; color: #46344E; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 9999px;">
-                            {taken} / 5 photos
+                            {taken} / {total_max} photos
                         </span>
                     </div>
                     """,
                     unsafe_allow_html=True
                 )
 
-            st.progress(taken / 5)
+            st.progress(min(taken / float(total_max), 1.0))
+
+            if "enrol_photo_msg" in st.session_state:
+                st.success(st.session_state.pop("enrol_photo_msg"))
 
             if LIVE_DEMO:
                 st.info(f"🔒 {CONSENT_NOTICE}")
 
-            if taken < 5:
-                photo = st.camera_input(f"Capture photo {taken + 1} of 5", key=f"enrol_cam_{taken}")
+            if taken < total_max:
+                photo = st.camera_input(
+                    f"Capture photo {taken + 1} of {total_max}",
+                    key=f"enrol_cam_{st.session_state.enrol_cam_id}",
+                )
                 if photo is not None:
                     try:
                         with st.spinner("Detecting face and computing embedding..."):
                             emb = get_embedding(photo.getvalue())
                             st.session_state.enrol_embeddings.append(emb)
-                        st.success(f"✅ Photo {taken + 1} accepted – face detected!")
+                            st.session_state.enrol_photo_count = len(st.session_state.enrol_embeddings)
+                            st.session_state.enrol_cam_id += 1
+                            st.session_state.enrol_photo_msg = (
+                                f"✅ Photo {st.session_state.enrol_photo_count} accepted – face detected!"
+                            )
                         st.rerun()
                     except ValueError as err:
                         st.error(f"⚠️ {err}")
+                    except Exception as err:
+                        st.error(f"⚠️ Could not process photo ({type(err).__name__}): {err}")
             else:
                 st.info("You have captured the maximum of 5 photos. Click **Save enrolment** on the left.")
 
             if taken > 0:
                 if st.button("🔄 Clear Captured Photos", type="secondary"):
                     st.session_state.enrol_embeddings = []
+                    st.session_state.enrol_photo_count = 0
+                    st.session_state.enrol_cam_id += 1
                     st.rerun()
 
 

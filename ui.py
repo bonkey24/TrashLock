@@ -194,10 +194,10 @@ def inject_css():
     }
 
     /* Progress Bar */
-    div[data-testid="stProgress"] > div > div > div {
+    div[data-testid="stProgress"] [role="progressbar"] > div > div > div {
         background-color: var(--tl-primary) !important;
     }
-    div[data-testid="stProgress"] > div > div {
+    div[data-testid="stProgress"] [role="progressbar"] > div > div {
         background-color: var(--tl-surface-container) !important;
         border: 1px solid var(--tl-outline) !important;
         border-radius: 9999px !important;
